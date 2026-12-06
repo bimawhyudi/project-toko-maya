@@ -61,7 +61,7 @@
                         </div>
 
                         <form action="{{ route('keranjang.hapus', $d) }}" method="POST"
-                            x-data @submit.prevent="if (confirm('Hapus produk ini dari keranjang?')) this.submit()">
+                            onsubmit="return confirm('Hapus produk ini dari keranjang?')">
                             @csrf
                             @method('DELETE')
                             <button type="submit" aria-label="Hapus"

@@ -154,7 +154,7 @@ class PemilikController extends Controller
             'harga' => ['required', 'numeric', 'min:0'],
             'stok' => ['required', 'integer', 'min:0'],
             'deskripsi' => ['nullable', 'string', 'max:2000'],
-            'gambar' => ['nullable', 'image', 'max:2048'],
+            'gambar' => ['nullable', 'file', 'mimetypes:image/jpeg,image/png,image/gif,image/webp,image/svg+xml', 'max:5120'],
         ], [], [
             'nama_produk' => 'nama produk',
             'kategori_id' => 'kategori',

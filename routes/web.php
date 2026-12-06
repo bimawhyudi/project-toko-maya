@@ -19,6 +19,19 @@ Route::get('/', [KatalogController::class, 'beranda'])->name('beranda');
 Route::get('/katalog', [KatalogController::class, 'index'])->name('katalog.index');
 Route::get('/produk/{produk}', [KatalogController::class, 'show'])->name('produk.show');
 
+// Fallback penyaji file dari storage/app/public tanpa butuh symlink (aman untuk InfinityFree)
+Route::get('/storage/{path}', function (string $path) {
+    $base = realpath(storage_path('app/public'));
+    $file = realpath(storage_path('app/public/' . ltrim($path, '/')));
+
+    abort_unless(
+        $base && $file && str_starts_with($file, $base . DIRECTORY_SEPARATOR) && is_file($file),
+        404
+    );
+
+    return response()->file($file);
+})->where('path', '.*');
+
 // Webhook Midtrans: tanpa CSRF (dikecualikan di bootstrap/app.php) dan tanpa login.
 Route::post('/midtrans/webhook', [WebhookController::class, 'terima'])->name('midtrans.webhook');
 

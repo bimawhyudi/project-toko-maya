@@ -107,14 +107,88 @@
         </div>
     </div>
 
+    {{-- POP-UP NOTIFIKASI STATUS PEMBAYARAN --}}
+    <div id="modalNotifPembayaran" style="display: none;"
+        class="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4"
+        role="dialog" aria-modal="true" aria-labelledby="judulNotifPembayaran">
+        <div class="w-full max-w-md rounded-kartu bg-white p-6 text-center shadow-terangkat">
+            <div id="ikonNotifBerhasil" class="mx-auto grid h-14 w-14 place-items-center rounded-full bg-sukses/10 text-sukses-teks">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-8 w-8 text-sukses">
+                    <path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z" clip-rule="evenodd" />
+                </svg>
+            </div>
+            <div id="ikonNotifBatal" style="display: none;" class="mx-auto grid h-14 w-14 place-items-center rounded-full bg-bahaya/10 text-bahaya">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-8 w-8 text-bahaya">
+                    <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
+                </svg>
+            </div>
+
+            <h2 id="judulNotifPembayaran" class="mt-4 font-aksen text-2xl font-bold text-gray-900">Pembayaran Berhasil!</h2>
+            <p id="pesanNotifPembayaran" class="mt-2 text-sm text-gray-600">
+                Pembayaran untuk pesanan <b>{{ $pesanan->kode_pesanan }}</b> sebesar
+                <b>Rp {{ number_format($pesanan->totalTagihan, 0, ',', '.') }}</b> telah terverifikasi. Pesanan Anda segera diproses.
+            </p>
+            <p id="hitungMundurNotif" class="mt-3 text-xs text-gray-400">Mengalihkan ke detail pesanan dalam 3 detik…</p>
+
+            <a id="tombolLanjutNotif" href="{{ route('pesanan.show', $pesanan->kode_pesanan) }}"
+                class="mt-5 block w-full rounded-lg bg-primary px-6 py-3 font-aksen text-sm font-bold text-white transition hover:bg-primary-dark">
+                Lihat Detail Pesanan →
+            </a>
+        </div>
+    </div>
+
     @push('skrip')
     <script>
         const urlStatusPesanan = '{{ route('pesanan.status', $pesanan->kode_pesanan, false) }}';
         const urlDetailPesanan = '{{ route('pesanan.show', $pesanan->kode_pesanan, false) }}';
         let sedangCekStatus = false;
+        let sudahSelesai = false;
+        let timerRedirect = null;
+
+        function tampilkanPopUpStatus(status) {
+            if (sudahSelesai) return;
+            sudahSelesai = true;
+
+            const modal = document.getElementById('modalNotifPembayaran');
+            const ikonBerhasil = document.getElementById('ikonNotifBerhasil');
+            const ikonBatal = document.getElementById('ikonNotifBatal');
+            const judul = document.getElementById('judulNotifPembayaran');
+            const pesan = document.getElementById('pesanNotifPembayaran');
+            const infoDetik = document.getElementById('hitungMundurNotif');
+
+            if (status === 'batal') {
+                ikonBerhasil.style.display = 'none';
+                ikonBatal.style.display = 'grid';
+                judul.textContent = 'Pembayaran Dibatalkan';
+                pesan.innerHTML = 'Batas waktu pembayaran untuk pesanan <b>{{ $pesanan->kode_pesanan }}</b> telah berakhir atau dibatalkan.';
+            } else {
+                ikonBerhasil.style.display = 'grid';
+                ikonBatal.style.display = 'none';
+                judul.textContent = 'Pembayaran Berhasil!';
+            }
+
+            modal.style.display = 'grid';
+
+            let sisa = 3;
+            infoDetik.textContent = 'Mengalihkan ke detail pesanan dalam ' + sisa + ' detik…';
+
+            timerRedirect = setInterval(() => {
+                sisa -= 1;
+                if (sisa <= 0) {
+                    clearInterval(timerRedirect);
+                    window.location.href = urlDetailPesanan;
+                    return;
+                }
+                infoDetik.textContent = 'Mengalihkan ke detail pesanan dalam ' + sisa + ' detik…';
+            }, 1000);
+
+            document.getElementById('tombolLanjutNotif').addEventListener('click', () => {
+                if (timerRedirect) clearInterval(timerRedirect);
+            });
+        }
 
         async function cekStatusPembayaran() {
-            if (sedangCekStatus) return false;
+            if (sedangCekStatus || sudahSelesai) return false;
             sedangCekStatus = true;
 
             try {
@@ -127,7 +201,7 @@
                 const data = await res.json();
                 if (data.status && data.status !== 'menunggu_pembayaran') {
                     clearInterval(timerStatusPembayaran);
-                    window.location.href = urlDetailPesanan;
+                    tampilkanPopUpStatus(data.status);
                     return true;
                 }
             } catch (_) {
